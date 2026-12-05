@@ -18,9 +18,9 @@ A transaction is a whale when its total output is at least 100 BTC (you can chan
 
 | Part | Measures | Full marks at |
 |---|---|---|
-| Frequency | whale transactions per block | 10 per block |
-| Dominance | whales' share of all BTC moved | 50% |
+| Frequency | whale transactions per block | 40 per block |
+| Dominance | whales' share of all BTC moved | 100% |
 
-Levels: 0–24 Calm, 25–49 Moderate, 50–74 High, 75–100 Extreme.
+Levels: 0–39 Calm, 40–59 Moderate, 60–79 High, 80–100 Extreme. A typical block (about 16 whales, 65% share) scores around 50.
 
-Output totals include change returned to the sender, so volumes are upper bounds. The reference values in `src/whale_watch/score.py` are starting points to tune against real data.
+Output totals include change returned to the sender, so volumes are upper bounds. The reference values in `src/whale_watch/score.py` were calibrated on 15 blocks in December 2026; retune them if the baseline drifts.

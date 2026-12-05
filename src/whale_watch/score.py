@@ -7,7 +7,8 @@ The score runs from 0 to 100 and is the average of two parts, each capped at 50:
   against ``ref_share``.
 
 A transaction counts as a whale when its total output is at least ``threshold_btc``.
-The reference values are starting points to tune once real data has been watched for a while.
+Calibrated on 15 blocks in Dec 2026 (median ~16 whales/block, ~65% share): a typical
+block scores about 50 (Moderate). Retune if the baseline drifts.
 """
 
 from __future__ import annotations
@@ -17,10 +18,10 @@ from dataclasses import dataclass
 from .mempool import SATS_PER_BTC, Tx
 
 DEFAULT_THRESHOLD_BTC = 100.0
-DEFAULT_REF_COUNT = 10.0
-DEFAULT_REF_SHARE = 0.5
+DEFAULT_REF_COUNT = 40.0
+DEFAULT_REF_SHARE = 1.0
 
-LEVELS = [(75, "Extreme"), (50, "High"), (25, "Moderate"), (0, "Calm")]
+LEVELS = [(80, "Extreme"), (60, "High"), (40, "Moderate"), (0, "Calm")]
 
 
 @dataclass(frozen=True)

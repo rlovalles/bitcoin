@@ -18,13 +18,13 @@ def test_no_whales_scores_zero():
 
 
 def test_score_combines_frequency_and_dominance():
-    # 5 whales in 1 block -> frequency 25 of 50; whales are 500 of 1000 BTC -> dominance 50 of 50
-    txs = [tx(100)] * 5 + [tx(50)] * 10
+    # 20 whales in 1 block -> frequency 25 of 50; whales are 2000 of 4000 BTC -> dominance 25 of 50
+    txs = [tx(100)] * 20 + [tx(50)] * 40
     r = whale_score(txs, blocks=1)
-    assert r.whale_count == 5
+    assert r.whale_count == 20
     assert r.whale_share == pytest.approx(0.5)
-    assert r.score == 75
-    assert r.level == "Extreme"
+    assert r.score == 50
+    assert r.level == "Moderate"
 
 
 def test_score_is_capped_at_100():
@@ -41,7 +41,7 @@ def test_blocks_must_be_positive():
         whale_score([], blocks=0)
 
 
-@pytest.mark.parametrize("score,level", [(0, "Calm"), (25, "Moderate"), (50, "High"), (99, "Extreme")])
+@pytest.mark.parametrize("score,level", [(0, "Calm"), (40, "Moderate"), (60, "High"), (99, "Extreme")])
 def test_levels(score, level):
     assert level_for(score) == level
 
