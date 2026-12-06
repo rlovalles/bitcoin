@@ -1,0 +1,642 @@
+<meta name="dash-one-writer">
+<meta name="dash-form" content="dashboard">
+<style>
+  .wg { display: flex; flex-direction: column; gap: var(--cds-gap-lg); font-family: var(--font-anthropic-sans); color: var(--color-fg); }
+  .wg-title { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); margin: 0; }
+  .wg-sub { margin: var(--cds-gap-xs) 0 0; color: var(--color-fg-muted); font-size: var(--cds-font-size-body); }
+  .wg-tabs { display: flex; gap: var(--cds-gap-xs); border-bottom: 1px solid var(--color-border-line); overflow-x: auto; }
+  .wg-tab { background: none; border: 0; border-bottom: 2px solid transparent; color: var(--color-fg-muted); font: inherit; font-size: var(--cds-font-size-body); padding: var(--cds-pad-sm) var(--cds-pad-md); cursor: pointer; white-space: nowrap; }
+  .wg-tab[aria-selected="true"] { color: var(--color-fg); border-bottom-color: var(--color-fg); font-weight: var(--cds-font-weight-medium); }
+  .wg-section { display: flex; flex-direction: column; gap: var(--cds-gap-lg); }
+  .wg-h2 { font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); margin: 0; }
+  .wg-h3 { font-size: var(--cds-font-size-body); font-weight: var(--cds-font-weight-medium); margin: 0 0 var(--cds-gap-sm); }
+  .wg-note { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin: var(--cds-gap-xs) 0 0; }
+  .wg-card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); min-width: 0; }
+  .wg-gauges { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--cds-gap-md); }
+  .wg-gauge-card { text-align: center; }
+  .wg-gauge { position: relative; min-height: 120px; }
+  .wg-gauge svg { display: block; width: 100%; max-width: 260px; margin: 0 auto; }
+  .wg-gnum { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); font-variant-numeric: tabular-nums; margin: 0; }
+  .wg-glevel { margin: 0; font-size: var(--cds-font-size-body); }
+  .wg-locked { color: var(--color-fg-muted); }
+  .wg-locked .wg-gnum { font-size: var(--cds-font-size-heading); }
+  .wg-tablewrap { overflow-x: auto; }
+  .wg-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: var(--cds-font-size-body); }
+  .wg-table th, .wg-table td { text-align: left; padding: var(--cds-pad-xs) var(--cds-pad-sm); border-bottom: 1px solid var(--color-border-line); vertical-align: middle; }
+  .wg-table th { font-weight: var(--cds-font-weight-medium); color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+  .wg-table .wg-num { text-align: right; }
+  .wg-table .wg-groupline td { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); text-align: center; }
+  .wg-chip { display: inline-block; min-width: 3.5em; text-align: center; border-radius: var(--cds-radius); padding: 0 var(--cds-pad-xs); font-family: ui-monospace, monospace; }
+  .wg details > summary { cursor: pointer; font-weight: var(--cds-font-weight-medium); padding: var(--cds-pad-sm) 0; }
+  .wg-controls { display: flex; flex-wrap: wrap; gap: var(--cds-gap-md); align-items: end; }
+  .wg-ctl { display: flex; flex-direction: column; gap: var(--cds-gap-xs); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+  .wg-seg { display: inline-flex; border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); overflow: hidden; }
+  .wg-seg button { background: none; border: 0; color: var(--color-fg-muted); font: inherit; font-size: var(--cds-font-size-body); padding: var(--cds-pad-xs) var(--cds-pad-md); cursor: pointer; }
+  .wg-seg button + button { border-left: 1px solid var(--color-border-line); }
+  .wg-seg button[aria-pressed="true"] { background: var(--color-bg); color: var(--color-fg); font-weight: var(--cds-font-weight-medium); }
+  .wg-chart { position: relative; min-height: 320px; }
+  .wg-chart svg { display: block; width: 100%; }
+  .wg-chart .tick text { fill: var(--cds-text-secondary); font-size: var(--cds-font-size-caption); }
+  .wg-legend { display: flex; flex-wrap: wrap; gap: var(--cds-gap-md); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin-top: var(--cds-gap-sm); }
+  .wg-swatch { display: inline-block; width: 12px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 4px; }
+  .wg-tip { position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: var(--cds-pad-xs) var(--cds-pad-sm); font-size: var(--cds-font-size-caption); font-variant-numeric: tabular-nums; white-space: nowrap; z-index: 2; }
+  .wg-latest { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); font-variant-numeric: tabular-nums; margin: 0; }
+  .wg-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--cds-gap-md); }
+  .wg-big { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); font-variant-numeric: tabular-nums; margin: var(--cds-gap-xs) 0; white-space: nowrap; }
+  .wg-split { display: flex; justify-content: space-between; font-size: var(--cds-font-size-caption); font-variant-numeric: tabular-nums; gap: var(--cds-gap-sm); }
+  .wg-bar { display: flex; height: 8px; border-radius: 4px; overflow: hidden; margin-top: var(--cds-gap-xs); background: var(--cds-chart-grid); min-height: 8px; }
+  .wg-long { color: var(--color-ok); }
+  .wg-short { color: var(--color-bad); }
+  .wg-pill { display: inline-block; border: 1px solid currentColor; border-radius: 999px; padding: 0 var(--cds-pad-sm); font-size: var(--cds-font-size-caption); }
+  .wg-paid { border-style: dashed; }
+  .wg-paid ul { margin: var(--cds-gap-sm) 0 0; padding-left: 1.2em; color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+  .wg-fail { color: var(--color-bad); font-size: var(--cds-font-size-caption); }
+</style>
+
+<div class="wg">
+  <header id="top">
+    <h1 class="wg-title">Bitcoin Whale Watch</h1>
+    <p class="wg-sub">Whale activity is <b data-draw="glevel-inline" data-group="overall" data-source="scores" data-field="level" data-where="group=overall" class="dash-skeleton">—</b>, at <b data-draw="gscore-inline" data-group="overall" data-source="scores" data-field="score" data-where="group=overall" class="dash-skeleton">—</b> on a 0–1 scale where 0.9 means busier than 90% of the past year.</p>
+  </header>
+
+  <nav class="wg-tabs" role="tablist" aria-label="Dashboard sections">
+    <button class="wg-tab" role="tab" data-tab="overview" aria-selected="true">Overview</button>
+    <button class="wg-tab" role="tab" data-tab="transfers" aria-selected="false">Transfers</button>
+    <button class="wg-tab" role="tab" data-tab="cycles" aria-selected="false">Cycles</button>
+    <button class="wg-tab" role="tab" data-tab="positioning" aria-selected="false">Positioning</button>
+    <button class="wg-tab" role="tab" data-tab="exchange" aria-selected="false">Exchange Flow</button>
+    <button class="wg-tab" role="tab" data-tab="holders" aria-selected="false">Holders</button>
+  </nav>
+
+  <section class="wg-section" id="overview" data-panel="overview">
+    <div>
+      <h2 class="wg-h2">Overview</h2>
+      <p class="wg-note">How unusual current Bitcoin whale activity is compared with the past year.</p>
+    </div>
+    <div class="wg-gauges">
+      <div class="wg-card wg-gauge-card" id="gauge-overall">
+        <h3 class="wg-h3">Whale Activity Score</h3>
+        <div class="wg-gauge" data-draw="gauge" data-group="overall" data-source="scores"></div>
+        <p class="wg-gnum" data-draw="gscore" data-group="overall" data-source="scores" data-field="score" data-where="group=overall">—</p>
+        <p class="wg-glevel" data-draw="glevel" data-group="overall" data-source="scores" data-field="level" data-where="group=overall">—</p>
+      </div>
+      <div class="wg-card wg-gauge-card" id="gauge-transactions">
+        <h3 class="wg-h3">Whale Transactions</h3>
+        <div class="wg-gauge" data-draw="gauge" data-group="transactions" data-source="scores"></div>
+        <p class="wg-gnum" data-draw="gscore" data-group="transactions" data-source="scores" data-field="score" data-where="group=transactions">—</p>
+        <p class="wg-glevel" data-draw="glevel" data-group="transactions" data-source="scores" data-field="level" data-where="group=transactions">—</p>
+      </div>
+      <div class="wg-card wg-gauge-card" id="gauge-positioning">
+        <h3 class="wg-h3">Whale Positioning</h3>
+        <div class="wg-gauge" data-draw="gauge" data-group="positioning" data-source="scores"></div>
+        <p class="wg-gnum" data-draw="gscore" data-group="positioning" data-source="scores" data-field="score" data-where="group=positioning">—</p>
+        <p class="wg-glevel" data-draw="glevel" data-group="positioning" data-source="scores" data-field="level" data-where="group=positioning">—</p>
+      </div>
+      <div class="wg-card wg-gauge-card wg-locked" id="gauge-exchange">
+        <h3 class="wg-h3">Exchange Activity</h3>
+        <p class="wg-gnum">Needs paid data</p>
+        <p class="wg-note">Exchange wallet labels come from services like CryptoQuant or Glassnode.</p>
+      </div>
+      <div class="wg-card wg-gauge-card wg-locked" id="gauge-holders">
+        <h3 class="wg-h3">Holder Positioning</h3>
+        <p class="wg-gnum">Needs paid data</p>
+        <p class="wg-note">Wallet balance history comes from services like CryptoQuant or Glassnode.</p>
+      </div>
+    </div>
+    <p class="wg-note">Whale Positioning starts scoring after a day of hourly Hyperliquid snapshots. Until then the overall score uses Whale Transactions alone.</p>
+
+    <details class="wg-card" id="table-transactions">
+      <summary>Whale Transactions score table</summary>
+      <div class="wg-tablewrap">
+        <table class="wg-table" data-source="metrics" data-row-key="metric">
+          <thead><tr><th data-field="label">Metric</th><th data-field="value" class="wg-num">Last 24 hours</th><th data-field="score" class="wg-num">Score</th></tr></thead>
+          <tbody data-draw="mtable" data-group="transactions"></tbody>
+        </table>
+      </div>
+      <p class="wg-note">Each score is the share of past-year days with a lower or equal value. Amounts are total transaction outputs, which include change sent back to the sender, so counts run higher than change-adjusted sources.</p>
+    </details>
+    <details class="wg-card" id="table-positioning">
+      <summary>Whale Positioning score table</summary>
+      <div class="wg-tablewrap">
+        <table class="wg-table" data-source="metrics" data-row-key="metric">
+          <thead><tr><th data-field="label">Metric</th><th data-field="value" class="wg-num">Now</th><th data-field="score" class="wg-num">Score</th></tr></thead>
+          <tbody data-draw="mtable" data-group="positioning"></tbody>
+        </table>
+      </div>
+      <p class="wg-note">Compared with past hourly snapshots of Hyperliquid wallets worth $1M or more.</p>
+    </details>
+  </section>
+
+  <section class="wg-section" id="transfers" data-panel="transfers" hidden>
+    <div>
+      <h2 class="wg-h2">Transfers</h2>
+      <p class="wg-note">Daily on-chain Bitcoin transactions above each dollar size, with the BTC price.</p>
+    </div>
+    <div class="wg-card">
+      <div class="wg-controls">
+        <div class="wg-ctl">Metric
+          <div class="wg-seg" data-ctl="metric"><button data-v="count" aria-pressed="true">Count</button><button data-v="volume" aria-pressed="false">Volume</button></div>
+        </div>
+        <div class="wg-ctl">Moving average
+          <div class="wg-seg" data-ctl="ma"><button data-v="1" aria-pressed="false">None</button><button data-v="7" aria-pressed="true">7D</button><button data-v="30" aria-pressed="false">30D</button></div>
+        </div>
+        <div class="wg-ctl">Scale
+          <div class="wg-seg" data-ctl="scale"><button data-v="linear" aria-pressed="true">Linear</button><button data-v="log" aria-pressed="false">Log</button></div>
+        </div>
+      </div>
+      <h3 class="wg-h3" style="margin-top: var(--cds-gap-md)">BTC whale transactions per day</h3>
+      <p class="wg-latest">Latest full day, <span data-draw="latest-date" data-source="latest_day" data-field="date" data-row="0">—</span>: $100K+ <span data-draw="latest-100k" data-source="latest_day" data-field="n_100k" data-row="0">—</span> · $1M+ <span data-draw="latest-1m" data-source="latest_day" data-field="n_1m" data-row="0">—</span> · $10M+ <span data-draw="latest-10m" data-source="latest_day" data-field="n_10m" data-row="0">—</span> transactions</p>
+      <div class="wg-chart" data-draw="transfers" data-source="daily"></div>
+      <div class="wg-legend">
+        <span><i class="wg-swatch" data-swatch="0"></i>$100K+</span>
+        <span><i class="wg-swatch" data-swatch="1"></i>$1M+</span>
+        <span><i class="wg-swatch" data-swatch="2"></i>$10M+</span>
+        <span><i class="wg-swatch" data-swatch="price"></i>BTC price (right axis)</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="wg-section" id="cycles" data-panel="cycles" hidden>
+    <div>
+      <h2 class="wg-h2">Price Cycles</h2>
+      <p class="wg-note">BTC price since 2010 on a log scale, with each cycle's euphoric high and apathetic low.</p>
+    </div>
+    <div class="wg-card">
+      <div class="wg-chart" data-draw="cycles" data-source="btc_history"></div>
+      <div class="wg-legend">
+        <span><i class="wg-swatch" data-swatch="0"></i>BTC price</span>
+        <span class="wg-short">&#9650; Euphoric high</span>
+        <span class="wg-long">&#9660; Apathetic low</span>
+      </div>
+      <p class="wg-note">A high or low is the highest or lowest price within a year on either side. One less than a year old is marked "so far" and can still change. Prices before 2023 are weekly closes, so older peaks sit a little below the intraday extremes.</p>
+    </div>
+    <div class="wg-card" id="cycle-table">
+      <h3 class="wg-h3">Cycle highs and lows</h3>
+      <div class="wg-tablewrap">
+        <table class="wg-table" data-source="btc_cycles" data-row-key="date">
+          <thead><tr><th data-field="date">Date</th><th data-field="label">Point</th><th data-field="price_usd" class="wg-num">Price</th><th data-field="change_pct" class="wg-num">Move from previous</th><th data-field="days_since_prev" class="wg-num">Days</th></tr></thead>
+          <tbody data-draw="cycle-rows"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="wg-section" id="positioning" data-panel="positioning" hidden>
+    <div>
+      <h2 class="wg-h2">Live Whale Positioning</h2>
+      <p class="wg-note">BTC perpetual positions of $100K or more held by Hyperliquid wallets worth $1M+, as of <span data-draw="hl-time" data-source="hl_summary" data-field="time" data-row="0">—</span>.</p>
+    </div>
+    <div class="wg-cards">
+      <div class="wg-card" id="card-position">
+        <p class="wg-note">Position</p>
+        <p class="wg-big" data-draw="hl-total" data-key="value" data-source="hl_summary" data-field="value_total" data-row="0">—</p>
+        <div class="wg-split"><span class="wg-long">Long <span data-draw="hl-long" data-key="value" data-source="hl_summary" data-field="value_long" data-row="0">—</span></span><span class="wg-short">Short <span data-draw="hl-short" data-key="value" data-source="hl_summary" data-field="value_short" data-row="0">—</span></span></div>
+        <div class="wg-bar" data-draw="hl-bar" data-key="value" data-source="hl_summary"></div>
+      </div>
+      <div class="wg-card" id="card-margin">
+        <p class="wg-note">Margin</p>
+        <p class="wg-big" data-draw="hl-total" data-key="margin" data-source="hl_summary" data-field="margin_total" data-row="0">—</p>
+        <div class="wg-split"><span class="wg-long">Long <span data-draw="hl-long" data-key="margin" data-source="hl_summary" data-field="margin_long" data-row="0">—</span></span><span class="wg-short">Short <span data-draw="hl-short" data-key="margin" data-source="hl_summary" data-field="margin_short" data-row="0">—</span></span></div>
+        <div class="wg-bar" data-draw="hl-bar" data-key="margin" data-source="hl_summary"></div>
+      </div>
+      <div class="wg-card" id="card-pnl">
+        <p class="wg-note">Unrealized P&amp;L</p>
+        <p class="wg-big" data-draw="hl-total" data-key="pnl" data-source="hl_summary" data-field="pnl_total" data-row="0">—</p>
+        <div class="wg-split"><span>Longs <span data-draw="hl-long" data-key="pnl" data-source="hl_summary" data-field="pnl_long" data-row="0">—</span></span><span>Shorts <span data-draw="hl-short" data-key="pnl" data-source="hl_summary" data-field="pnl_short" data-row="0">—</span></span></div>
+      </div>
+      <div class="wg-card" id="card-funding">
+        <p class="wg-note">Funding paid since opening (negative means received)</p>
+        <p class="wg-big" data-draw="hl-total" data-key="funding" data-source="hl_summary" data-field="funding_total" data-row="0">—</p>
+        <div class="wg-split"><span>Longs <span data-draw="hl-long" data-key="funding" data-source="hl_summary" data-field="funding_long" data-row="0">—</span></span><span>Shorts <span data-draw="hl-short" data-key="funding" data-source="hl_summary" data-field="funding_short" data-row="0">—</span></span></div>
+      </div>
+    </div>
+
+    <div class="wg-card" id="heatmap">
+      <h3 class="wg-h3">Position size buckets</h3>
+      <div class="wg-tablewrap">
+        <table class="wg-table" data-source="hl_buckets" data-row-key="bucket">
+          <thead><tr><th data-field="bucket">Position size</th><th data-field="wallets" class="wg-num">Wallets</th><th data-field="total_usd" class="wg-num">Total</th><th data-field="long_share">Long share</th></tr></thead>
+          <tbody data-draw="buckets"></tbody>
+        </table>
+      </div>
+      <p class="wg-note">Green leans long, red leans short.</p>
+    </div>
+
+    <div class="wg-card" id="orders">
+      <h3 class="wg-h3">BTC futures large open orders</h3>
+      <p class="wg-latest">OKX BTC-USDT perpetual, orders of $1M or more resting in the order book. Buy orders sit below the price, sell orders above.</p>
+      <div class="wg-chart" data-draw="orders" data-source="okx_orders"></div>
+    </div>
+
+    <div class="wg-card" id="activity">
+      <h3 class="wg-h3">Latest whale activity</h3>
+      <div class="wg-tablewrap">
+        <table class="wg-table" data-source="hl_activity" data-row-key="time,wallet,action">
+          <thead><tr><th data-field="time">Seen</th><th data-field="wallet">Wallet</th><th data-field="action">Activity</th><th data-field="value_usd" class="wg-num">Size</th></tr></thead>
+          <tbody data-draw="activity"></tbody>
+        </table>
+      </div>
+      <p class="wg-note">Changes between hourly snapshots, not individual trades.</p>
+    </div>
+  </section>
+
+  <section class="wg-section" id="exchange" data-panel="exchange" hidden>
+    <div class="wg-card wg-paid">
+      <h2 class="wg-h2">Exchange Flow</h2>
+      <p class="wg-note">Shows whales moving BTC onto and off exchanges. That needs to know which Bitcoin addresses belong to exchanges, which only paid on-chain data services label. With a CryptoQuant or Glassnode subscription this tab can show:</p>
+      <ul>
+        <li>Exchange whale ratio: the share of exchange deposits coming from the 10 largest</li>
+        <li>Average exchange inflow and outflow size, and net inflow</li>
+        <li>Inflow from 100–1,000 BTC and 1,000+ BTC holders, and from old coins</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="wg-section" id="holders" data-panel="holders" hidden>
+    <div class="wg-card wg-paid">
+      <h2 class="wg-h2">Holders</h2>
+      <p class="wg-note">Shows how much BTC each size of wallet holds over time. That needs the balance history of every address, which only paid on-chain data services provide. With a CryptoQuant or Glassnode subscription this tab can show:</p>
+      <ul>
+        <li>BTC supply held by 100–1K, 1K–10K, 10K–100K and 100K+ BTC addresses</li>
+        <li>How many addresses hold 100–1,000 and 1,000+ BTC</li>
+      </ul>
+    </div>
+  </section>
+</div>
+
+<script>
+  dash.calc('latest_day', {
+    title: 'Latest full day',
+    description: 'The most recent complete UTC day of whale transaction counts.',
+    inputs: ['daily'],
+    fn: (daily) => {
+      const rows = [...daily].sort((a, b) => String(a.date).localeCompare(String(b.date)));
+      return rows.length ? [rows[rows.length - 1]] : [];
+    },
+  });
+</script>
+
+<script>
+  // Tabs: show one section at a time and keep it in the link.
+  window.wgShow = (tab) => {
+    document.querySelectorAll('[data-panel]').forEach((s) => { s.hidden = s.dataset.panel !== tab; });
+    document.querySelectorAll('.wg-tab').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
+    dash.setLink(tab);
+  };
+  document.querySelectorAll('.wg-tab').forEach((b) => b.addEventListener('click', () => wgShow(b.dataset.tab)));
+  const start = (location.hash || '').slice(1);
+  if (document.querySelector(`[data-panel="${start}"]`)) wgShow(start);
+
+  // Transfers controls.
+  window.wgState = { metric: 'count', ma: 7, scale: 'linear' };
+  document.querySelectorAll('.wg-seg[data-ctl]').forEach((seg) => {
+    seg.querySelectorAll('button').forEach((btn) => btn.addEventListener('click', () => {
+      const key = seg.dataset.ctl;
+      wgState[key] = key === 'ma' ? Number(btn.dataset.v) : btn.dataset.v;
+      seg.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+      dash.draw('transfers');
+    }));
+  });
+  document.querySelectorAll('[data-swatch]').forEach((s) => {
+    s.style.background = s.dataset.swatch === 'price' ? 'var(--color-fg-muted)' : dash.colors[Number(s.dataset.swatch)];
+  });
+</script>
+
+<script>
+  window.wgFmt = {
+    score: d3.format('.3f'),
+    int: d3.format(',.0f'),
+    pct: d3.format('.1%'),
+    usd: (v) => (v < 0 ? '-$' : '$') + d3.format('.3~s')(Math.abs(v)).replace('G', 'B'),
+  };
+  window.wgRow = (src, where) => {
+    const d = dash.data(src);
+    if (d.status !== 'ok' || !Array.isArray(d.data)) return { d, row: null };
+    return { d, row: where ? d.data.find(where) : d.data[0] };
+  };
+  window.wgText = (el, d, text) => {
+    if (d.status === 'loading') { el.classList.add('dash-skeleton'); el.textContent = '—'; return; }
+    el.classList.remove('dash-skeleton');
+    el.textContent = text ?? '—';
+  };
+
+  const byGroup = (el) => (r) => r.group === el.dataset.group;
+  for (const name of ['gscore', 'gscore-inline']) {
+    dash.draw(name, (el) => {
+      const { d, row } = wgRow('scores', byGroup(el));
+      wgText(el, d, row && row.score != null ? wgFmt.score(row.score) : (row ? 'Collecting data' : null));
+    });
+  }
+  for (const name of ['glevel', 'glevel-inline']) {
+    dash.draw(name, (el) => {
+      const { d, row } = wgRow('scores', byGroup(el));
+      const text = row?.level ?? (row ? 'Needs a day of hourly snapshots' : null);
+      wgText(el, d, name === 'glevel-inline' && text ? text.toLowerCase() : text);
+    });
+  }
+
+  dash.draw('gauge', (el) => {
+    const { d, row } = wgRow('scores', byGroup(el));
+    el.replaceChildren();
+    if (d.status === 'loading') { el.classList.add('dash-skeleton'); return; }
+    el.classList.remove('dash-skeleton');
+    if (d.status === 'error') { const p = document.createElement('p'); p.className = 'wg-fail'; p.textContent = 'Scores failed to load.'; el.append(p); return; }
+    const W = 240, H = 130, cx = W / 2, cy = 112, r1 = 88, r0 = 66;
+    const svg = d3.select(el).append('svg').attr('viewBox', `0 0 ${W} ${H}`)
+      .attr('role', 'img').attr('aria-label', row?.score != null ? `Gauge at ${row.score} of 1, ${row.level}` : 'Gauge with no score yet');
+    const ang = d3.scaleLinear([0, 1], [-Math.PI / 2, Math.PI / 2]);
+    const arc = d3.arc().innerRadius(r0).outerRadius(r1);
+    const segs = [0, 0.2, 0.4, 0.6, 0.8, 1];
+    svg.append('g').attr('transform', `translate(${cx},${cy})`).selectAll('path').data(d3.pairs(segs)).join('path')
+      .attr('d', ([a, b]) => arc({ startAngle: ang(a) + 0.01, endAngle: ang(b) - 0.01 }))
+      .style('fill', dash.colors[0]).style('opacity', (_, i) => 0.25 + i * 0.18);
+    svg.append('g').selectAll('text').data(segs).join('text')
+      .attr('x', (v) => cx + (r1 + 12) * Math.sin(ang(v))).attr('y', (v) => cy - (r1 + 12) * Math.cos(ang(v)) + 4)
+      .attr('text-anchor', 'middle').style('fill', 'var(--cds-text-secondary)').style('font-size', '10px').text((v) => v);
+    if (row?.score != null) {
+      const a = ang(Math.max(0, Math.min(1, row.score)));
+      svg.append('line').attr('x1', cx).attr('y1', cy).attr('x2', cx + (r1 - 4) * Math.sin(a)).attr('y2', cy - (r1 - 4) * Math.cos(a))
+        .style('stroke', 'var(--color-fg)').style('stroke-width', 3).style('stroke-linecap', 'round');
+      svg.append('circle').attr('cx', cx).attr('cy', cy).attr('r', 5).style('fill', 'var(--color-fg)');
+    }
+  });
+
+  dash.draw('mtable', (tbody) => {
+    const d = dash.data('metrics');
+    tbody.replaceChildren();
+    const line = (text, cls) => { const tr = tbody.insertRow(); if (cls) tr.className = cls; const td = tr.insertCell(); td.colSpan = 3; td.textContent = text; };
+    if (d.status === 'loading') { line('Loading…'); return; }
+    if (d.status === 'error') { line('Metrics failed to load.', 'wg-fail'); return; }
+    if (d.status !== 'ok') return;
+    const rows = d.data.filter((r) => r.group === tbody.dataset.group);
+    const fmtVal = (r) => r.value == null ? '—' : r.unit === 'usd' ? wgFmt.usd(Number(r.value)) : r.unit === 'share' ? wgFmt.pct(Number(r.value)) : wgFmt.int(Number(r.value));
+    const add = (r) => {
+      const tr = tbody.insertRow();
+      tr.dataset.key = encodeURIComponent(r.metric);
+      tr.insertCell().textContent = r.label;
+      const v = tr.insertCell(); v.className = 'wg-num'; v.textContent = fmtVal(r);
+      const s = tr.insertCell(); s.className = 'wg-num';
+      const chip = document.createElement('span'); chip.className = 'wg-chip';
+      if (r.score == null) { chip.textContent = '—'; }
+      else {
+        chip.textContent = wgFmt.score(Number(r.score));
+        chip.style.background = `color-mix(in srgb, ${dash.colors[0]} ${Math.round(15 + Number(r.score) * 70)}%, transparent)`;
+      }
+      s.append(chip);
+    };
+    rows.filter((r) => r.weighted === true || r.weighted === 'true').forEach(add);
+    const extra = rows.filter((r) => !(r.weighted === true || r.weighted === 'true'));
+    if (extra.length) { line('Shown for context, not part of the score', 'wg-groupline'); extra.forEach(add); }
+  });
+</script>
+
+<script>
+  dash.draw('transfers', {
+    mount: (el) => {
+      const tip = document.createElement('div'); tip.className = 'wg-tip'; tip.hidden = true; el.append(tip);
+      return { tip };
+    },
+    update: (el, { tip }) => {
+      el.querySelectorAll('svg, .wg-fail').forEach((n) => n.remove());
+      tip.hidden = true;
+      const d = dash.data('daily');
+      if (d.status === 'loading') { el.classList.add('dash-skeleton'); return; }
+      el.classList.remove('dash-skeleton');
+      if (d.status === 'error') { const p = document.createElement('p'); p.className = 'wg-fail'; p.textContent = 'Daily transfer data failed to load.'; el.append(p); return; }
+      if (d.status !== 'ok' || !d.data.length) return;
+      const { metric, ma, scale } = wgState;
+      const keys = metric === 'count' ? ['n_100k', 'n_1m', 'n_10m'] : ['vol_100k_usd', 'vol_1m_usd', 'vol_10m_usd'];
+      const days = [...d.data].map((r) => ({ ...r, date: d3.utcParse('%Y-%m-%d')(r.date) })).filter((r) => r.date).sort((a, b) => a.date - b.date);
+      const smooth = (arr) => arr.map((_, i) => (i + 1 < ma ? null : d3.mean(arr.slice(i + 1 - ma, i + 1))));
+      const series = keys.map((k) => smooth(days.map((r) => Number(r[k]))));
+      const price = days.map((r) => Number(r.price_usd));
+      const W = el.clientWidth || 700, H = 320;
+      const fmtY = metric === 'count' ? d3.format('~s') : (v) => '$' + d3.format('~s')(v).replace('G', 'B');
+      const allVals = series.flat().filter((v) => v != null && v > 0);
+      const y = (scale === 'log' ? d3.scaleLog([Math.max(1, d3.min(allVals) || 1), d3.max(allVals) || 10], [0, 0]) : d3.scaleLinear([0, d3.max(allVals) || 1], [0, 0])).nice();
+      const yp = d3.scaleLinear(d3.extent(price), [0, 0]).nice();
+      const svg = d3.select(el).insert('svg', '.wg-tip').attr('viewBox', `0 0 ${W} ${H}`).attr('height', H)
+        .attr('role', 'img').attr('aria-label', `Line chart of daily whale transaction ${metric} by size tier with BTC price, ${days.length} days`);
+      const gl = svg.append('g').call(d3.axisLeft(y).ticks(5, scale === 'log' ? '~s' : undefined).tickFormat(fmtY));
+      const gr = svg.append('g').call(d3.axisRight(yp).ticks(5).tickFormat((v) => '$' + d3.format('~s')(v)));
+      const ml = Math.ceil(gl.node().getBBox().width) + 8, mr = Math.ceil(gr.node().getBBox().width) + 8;
+      const m = { l: ml, r: mr, t: 10, b: 24 };
+      y.range([H - m.b, m.t]); yp.range([H - m.b, m.t]);
+      const x = d3.scaleUtc(d3.extent(days, (r) => r.date), [m.l, W - m.r]);
+      gl.attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5).tickFormat(fmtY).tickSize(-(W - m.l - m.r)));
+      gl.select('.domain').remove(); gl.selectAll('.tick line').style('stroke', 'var(--cds-chart-grid)');
+      gr.attr('transform', `translate(${W - m.r},0)`).call(d3.axisRight(yp).ticks(5).tickFormat((v) => '$' + d3.format('~s')(v)));
+      gr.select('.domain').remove(); gr.selectAll('.tick line').remove();
+      const gx = svg.append('g').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(Math.max(2, Math.floor((W - m.l - m.r) / 90))).tickSizeOuter(0));
+      gx.select('.domain').style('stroke', 'var(--cds-chart-axis)'); gx.selectAll('.tick line').style('stroke', 'var(--cds-chart-axis)');
+      svg.append('path').datum(price).attr('fill', 'none').style('stroke', 'var(--color-fg-muted)').style('stroke-width', 1.25).style('stroke-dasharray', '3 2')
+        .attr('d', d3.line().x((_, i) => x(days[i].date)).y((v) => yp(v)));
+      series.forEach((s, k) => {
+        svg.append('path').datum(s).attr('fill', 'none').style('stroke', dash.colors[k]).style('stroke-width', 1.75)
+          .attr('d', d3.line().defined((v) => v != null && (scale !== 'log' || v > 0)).x((_, i) => x(days[i].date)).y((v) => y(v)));
+      });
+      const rule = svg.append('line').attr('y1', m.t).attr('y2', H - m.b).style('stroke', 'var(--cds-chart-reference)').style('display', 'none');
+      const fmtD = d3.utcFormat('%b %-d, %Y');
+      svg.append('rect').attr('x', m.l).attr('y', m.t).attr('width', W - m.l - m.r).attr('height', H - m.t - m.b).attr('fill', 'transparent')
+        .on('pointermove', (ev) => {
+          const [px, py] = d3.pointer(ev, el);
+          const i = Math.max(0, Math.min(days.length - 1, d3.bisectCenter(days.map((r) => +r.date), +x.invert(d3.pointer(ev)[0]))));
+          rule.attr('x1', x(days[i].date)).attr('x2', x(days[i].date)).style('display', null);
+          const f = metric === 'count' ? (v) => (v == null ? '—' : d3.format(',.0f')(v)) : (v) => (v == null ? '—' : wgFmt.usd(v));
+          tip.textContent = `${fmtD(days[i].date)} · $100K+ ${f(series[0][i])} · $1M+ ${f(series[1][i])} · $10M+ ${f(series[2][i])} · BTC $${d3.format(',.0f')(price[i])}`;
+          tip.hidden = false;
+          const tw = tip.offsetWidth;
+          tip.style.left = Math.max(0, Math.min(el.clientWidth - tw, px - tw / 2)) + 'px';
+          tip.style.top = Math.max(0, py - 44) + 'px';
+        })
+        .on('pointerleave', () => { tip.hidden = true; rule.style('display', 'none'); });
+    },
+  });
+
+  for (const [name, field, f] of [['latest-date', 'date', (v) => v], ['latest-100k', 'n_100k', wgFmt.int], ['latest-1m', 'n_1m', wgFmt.int], ['latest-10m', 'n_10m', wgFmt.int]]) {
+    dash.draw(name, (el) => {
+      const { d, row } = wgRow('latest_day');
+      wgText(el, d, row ? f(name === 'latest-date' ? row[field] : Number(row[field])) : null);
+    });
+  }
+</script>
+
+<script>
+  dash.draw('hl-time', (el) => {
+    const { d, row } = wgRow('hl_summary');
+    wgText(el, d, row ? d3.utcFormat('%b %-d, %H:%M UTC')(new Date(row.time)) : null);
+  });
+  for (const [name, part] of [['hl-total', 'total'], ['hl-long', 'long'], ['hl-short', 'short']]) {
+    dash.draw(name, (el) => {
+      const { d, row } = wgRow('hl_summary');
+      const v = row ? row[`${el.dataset.key}_${part}`] : null;
+      wgText(el, d, v != null ? wgFmt.usd(Number(v)) : null);
+    });
+  }
+  dash.draw('hl-bar', (el) => {
+    const { row } = wgRow('hl_summary');
+    el.replaceChildren();
+    if (!row) return;
+    const lo = Math.abs(Number(row[`${el.dataset.key}_long`])), sh = Math.abs(Number(row[`${el.dataset.key}_short`]));
+    if (!(lo + sh)) return;
+    for (const [v, c] of [[lo, 'var(--color-ok)'], [sh, 'var(--color-bad)']]) {
+      const s = document.createElement('span'); s.style.width = (100 * v / (lo + sh)) + '%'; s.style.background = c; el.append(s);
+    }
+  });
+
+  dash.draw('buckets', (tbody) => {
+    const d = dash.data('hl_buckets');
+    tbody.replaceChildren();
+    const line = (text, cls) => { const tr = tbody.insertRow(); const td = tr.insertCell(); td.colSpan = 4; td.textContent = text; if (cls) td.className = cls; };
+    if (d.status === 'loading') { line('Loading…'); return; }
+    if (d.status === 'error') { line('Position buckets failed to load.', 'wg-fail'); return; }
+    if (d.status !== 'ok') return;
+    for (const r of d.data) {
+      const tr = tbody.insertRow(); tr.dataset.key = encodeURIComponent(r.bucket);
+      tr.insertCell().textContent = r.bucket;
+      const w = tr.insertCell(); w.className = 'wg-num'; w.textContent = wgFmt.int(Number(r.wallets));
+      const t = tr.insertCell(); t.className = 'wg-num'; t.textContent = wgFmt.usd(Number(r.total_usd));
+      const s = tr.insertCell();
+      if (r.long_share == null) { s.textContent = '—'; continue; }
+      const share = Number(r.long_share);
+      const chip = document.createElement('span'); chip.className = 'wg-chip';
+      chip.textContent = d3.format('.0%')(share);
+      const c = share >= 0.5 ? 'var(--color-ok)' : 'var(--color-bad)';
+      chip.style.background = `color-mix(in srgb, ${c} ${Math.round(20 + Math.abs(share - 0.5) * 140)}%, transparent)`;
+      s.append(chip);
+    }
+  });
+
+  dash.draw('orders', {
+    mount: (el) => { const tip = document.createElement('div'); tip.className = 'wg-tip'; tip.hidden = true; el.append(tip); return { tip }; },
+    update: (el, { tip }) => {
+      el.querySelectorAll('svg, .wg-fail, .wg-note').forEach((n) => n.remove());
+      tip.hidden = true;
+      const d = dash.data('okx_orders');
+      if (d.status === 'loading') { el.classList.add('dash-skeleton'); return; }
+      el.classList.remove('dash-skeleton');
+      if (d.status === 'error') { const p = document.createElement('p'); p.className = 'wg-fail'; p.textContent = 'Order book data failed to load.'; el.append(p); return; }
+      if (d.status !== 'ok') return;
+      const rows = d.data.map((r) => ({ ...r, price: Number(r.price), value_usd: Number(r.value_usd), mid: Number(r.mid_price) }));
+      if (!rows.length) { const p = document.createElement('p'); p.className = 'wg-note'; p.textContent = 'No orders of $1M or more in the book right now.'; el.append(p); return; }
+      const mid = rows[0].mid;
+      const W = el.clientWidth || 700, H = 300;
+      const svg = d3.select(el).insert('svg', '.wg-tip').attr('viewBox', `0 0 ${W} ${H}`).attr('height', H)
+        .attr('role', 'img').attr('aria-label', `Scatter of ${rows.length} large OKX BTC futures orders by price and size`);
+      const y = d3.scaleLinear([0, d3.max(rows, (r) => r.value_usd)], [0, 0]).nice();
+      const gy = svg.append('g').call(d3.axisLeft(y).ticks(5).tickFormat(wgFmt.usd));
+      const ml = Math.ceil(gy.node().getBBox().width) + 8;
+      const m = { l: ml, r: 12, t: 22, b: 24 };
+      y.range([H - m.b, m.t]);
+      const ext = d3.extent(rows.map((r) => r.price).concat(mid));
+      const pad = (ext[1] - ext[0]) * 0.05 || mid * 0.002;
+      const x = d3.scaleLinear([ext[0] - pad, ext[1] + pad], [m.l, W - m.r]);
+      gy.attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5).tickFormat(wgFmt.usd).tickSize(-(W - m.l - m.r)));
+      gy.select('.domain').remove(); gy.selectAll('.tick line').style('stroke', 'var(--cds-chart-grid)');
+      const gx = svg.append('g').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(Math.max(2, Math.floor((W - m.l - m.r) / 90))).tickFormat((v) => '$' + d3.format(',.0f')(v)).tickSizeOuter(0));
+      gx.select('.domain').style('stroke', 'var(--cds-chart-axis)'); gx.selectAll('.tick line').style('stroke', 'var(--cds-chart-axis)');
+      svg.append('line').attr('x1', x(mid)).attr('x2', x(mid)).attr('y1', m.t).attr('y2', H - m.b).style('stroke', 'var(--cds-chart-reference)');
+      const lab = svg.append('text').attr('x', x(mid)).attr('y', m.t - 8).attr('text-anchor', 'middle')
+        .style('fill', 'var(--cds-text-secondary)').style('font-size', 'var(--cds-font-size-caption)').text('Price $' + d3.format(',.0f')(mid));
+      const hw = lab.node().getComputedTextLength() / 2;
+      lab.attr('x', Math.max(m.l + hw, Math.min(W - m.r - hw, x(mid))));
+      svg.append('g').selectAll('circle').data(rows).join('circle')
+        .attr('cx', (r) => x(r.price)).attr('cy', (r) => y(r.value_usd)).attr('r', 5)
+        .style('fill', (r) => (r.side === 'bid' ? 'var(--color-ok)' : 'var(--color-bad)')).style('opacity', 0.85)
+        .on('pointerenter pointermove', (ev, r) => {
+          tip.textContent = `${r.side === 'bid' ? 'Buy' : 'Sell'} ${wgFmt.usd(r.value_usd)} at $${d3.format(',.1f')(r.price)} (${d3.format('+.2f')(Number(r.distance_pct))}%)`;
+          tip.hidden = false;
+          const [px, py] = d3.pointer(ev, el); const tw = tip.offsetWidth;
+          tip.style.left = Math.max(0, Math.min(el.clientWidth - tw, px - tw / 2)) + 'px';
+          tip.style.top = Math.max(0, py - 40) + 'px';
+        })
+        .on('pointerleave', () => { tip.hidden = true; });
+    },
+  });
+
+  dash.draw('activity', (tbody) => {
+    const d = dash.data('hl_activity');
+    tbody.replaceChildren();
+    const line = (text, cls) => { const tr = tbody.insertRow(); const td = tr.insertCell(); td.colSpan = 4; td.textContent = text; if (cls) td.className = cls; };
+    if (d.status === 'loading') { line('Loading…'); return; }
+    if (d.status === 'error') { line('Activity failed to load.', 'wg-fail'); return; }
+    if (d.status !== 'ok') return;
+    if (!d.data.length) { line('Activity appears after the next hourly update compares two snapshots.'); return; }
+    const fmtT = d3.utcFormat('%b %-d, %H:%M');
+    for (const r of d.data.slice(0, 25)) {
+      const tr = tbody.insertRow();
+      tr.dataset.key = [r.time, r.wallet, r.action].map((v) => encodeURIComponent(v)).join(',');
+      tr.insertCell().textContent = fmtT(new Date(r.time));
+      tr.insertCell().textContent = r.wallet;
+      const a = tr.insertCell(); const pill = document.createElement('span');
+      pill.className = 'wg-pill ' + (/Long/.test(r.action) ? 'wg-long' : 'wg-short'); pill.textContent = r.action; a.append(pill);
+      const v = tr.insertCell(); v.className = 'wg-num'; v.textContent = wgFmt.usd(Number(r.value_usd));
+    }
+  });
+</script>
+
+<script>
+  dash.draw('cycles', {
+    mount: (el) => { const tip = document.createElement('div'); tip.className = 'wg-tip'; tip.hidden = true; el.append(tip); return { tip }; },
+    update: (el, { tip }) => {
+      el.querySelectorAll('svg, .wg-fail').forEach((n) => n.remove());
+      tip.hidden = true;
+      const d = dash.data('btc_history'), c = dash.data('btc_cycles');
+      if (d.status === 'loading') { el.classList.add('dash-skeleton'); return; }
+      el.classList.remove('dash-skeleton');
+      if (d.status === 'error') { const p = document.createElement('p'); p.className = 'wg-fail'; p.textContent = 'Price history failed to load.'; el.append(p); return; }
+      if (d.status !== 'ok' || !d.data.length) return;
+      const parse = d3.utcParse('%Y-%m-%d');
+      const rows = d.data.map((r) => ({ date: parse(r.date), price: Number(r.price_usd) })).filter((r) => r.date && r.price > 0).sort((a, b) => a.date - b.date);
+      const pts = c.status === 'ok' ? c.data.map((r) => ({ ...r, date: parse(r.date), price: Number(r.price_usd) })).filter((r) => r.date && r.price > 0) : [];
+      const W = el.clientWidth || 700, H = 340;
+      const svg = d3.select(el).insert('svg', '.wg-tip').attr('viewBox', `0 0 ${W} ${H}`).attr('height', H)
+        .attr('role', 'img').attr('aria-label', `Log-scale BTC price since ${rows[0].date.getUTCFullYear()} with ${pts.length} cycle highs and lows marked`);
+      const y = d3.scaleLog(d3.extent(rows, (r) => r.price), [0, 0]).nice();
+      const fmtP = (v) => '$' + (v < 1 ? d3.format('.2~f')(v) : d3.format('~s')(v));
+      const gy = svg.append('g').call(d3.axisLeft(y).ticks(6, fmtP));
+      const m = { l: Math.ceil(gy.node().getBBox().width) + 8, r: 16, t: 22, b: 24 };
+      y.range([H - m.b, m.t]);
+      const x = d3.scaleUtc(d3.extent(rows, (r) => r.date), [m.l, W - m.r]);
+      gy.attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(6, fmtP).tickSize(-(W - m.l - m.r)));
+      gy.select('.domain').remove(); gy.selectAll('.tick line').style('stroke', 'var(--cds-chart-grid)');
+      const gx = svg.append('g').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(Math.max(2, Math.floor((W - m.l - m.r) / 70))).tickSizeOuter(0));
+      gx.select('.domain').style('stroke', 'var(--cds-chart-axis)'); gx.selectAll('.tick line').style('stroke', 'var(--cds-chart-axis)');
+      svg.append('path').datum(rows).attr('fill', 'none').style('stroke', dash.colors[0]).style('stroke-width', 1.5)
+        .attr('d', d3.line().x((r) => x(r.date)).y((r) => y(r.price)));
+      const tri = d3.symbol().type(d3.symbolTriangle).size(70);
+      const show = (ev, html) => {
+        tip.textContent = html; tip.hidden = false;
+        const [px, py] = d3.pointer(ev, el); const tw = tip.offsetWidth;
+        tip.style.left = Math.max(0, Math.min(el.clientWidth - tw, px - tw / 2)) + 'px';
+        tip.style.top = Math.max(0, py - 44) + 'px';
+      };
+      const fmtD = d3.utcFormat('%b %-d, %Y');
+      const g = svg.append('g').selectAll('g').data(pts).join('g')
+        .attr('transform', (r) => `translate(${x(r.date)},${y(r.price) + (r.kind === 'high' ? -9 : 9)}) rotate(${r.kind === 'high' ? 0 : 180})`);
+      g.append('path').attr('d', tri).style('fill', (r) => (r.kind === 'high' ? 'var(--color-bad)' : 'var(--color-ok)'))
+        .style('opacity', (r) => (r.settled === false || r.settled === 'false' ? 0.5 : 1));
+      g.append('circle').attr('r', 12).attr('fill', 'transparent')
+        .on('pointerenter pointermove', (ev, r) => show(ev, `${r.label} · ${fmtD(r.date)} · $${d3.format(',.2~f')(r.price)}${r.change_pct != null ? ` · ${d3.format('+,.1f')(Number(r.change_pct))}% from previous` : ''}`))
+        .on('pointerleave', () => { tip.hidden = true; });
+    },
+  });
+
+  dash.draw('cycle-rows', (tbody) => {
+    const d = dash.data('btc_cycles');
+    tbody.replaceChildren();
+    const line = (text, cls) => { const tr = tbody.insertRow(); const td = tr.insertCell(); td.colSpan = 5; td.textContent = text; if (cls) td.className = cls; };
+    if (d.status === 'loading') { line('Loading…'); return; }
+    if (d.status === 'error') { line('Cycle points failed to load.', 'wg-fail'); return; }
+    if (d.status !== 'ok') return;
+    for (const r of [...d.data].reverse()) {
+      const tr = tbody.insertRow(); tr.dataset.key = encodeURIComponent(r.date);
+      tr.insertCell().textContent = d3.utcFormat('%b %-d, %Y')(d3.utcParse('%Y-%m-%d')(r.date));
+      const k = tr.insertCell(); const pill = document.createElement('span');
+      pill.className = 'wg-pill ' + (r.kind === 'high' ? 'wg-short' : 'wg-long'); pill.textContent = r.label; k.append(pill);
+      const p = tr.insertCell(); p.className = 'wg-num'; p.textContent = '$' + d3.format(',.2~f')(Number(r.price_usd));
+      const ch = tr.insertCell(); ch.className = 'wg-num'; ch.textContent = r.change_pct == null ? '—' : d3.format('+,.1f')(Number(r.change_pct)) + '%';
+      const dd = tr.insertCell(); dd.className = 'wg-num'; dd.textContent = r.days_since_prev == null ? '—' : wgFmt.int(Number(r.days_since_prev));
+    }
+  });
+</script>
