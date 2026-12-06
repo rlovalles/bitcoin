@@ -4,6 +4,7 @@ Resumable: blocks already in the output CSV are skipped, so it can be stopped an
 
     uv run python scripts/backfill.py --days 365            # last year up to the tip
     uv run python scripts/backfill.py --days 1              # just catch up recent blocks
+    uv run python scripts/backfill.py --from 2017-12-01 --to 2019-01-15 --out data/lows/2018.csv
 
 One row per block: USD whale tiers use that day's BTC price from mempool.space.
 """
@@ -65,6 +66,12 @@ def price_for(ts: int) -> float:
     return price
 
 
+def height_at(date: str, end_of_day: bool = False) -> int:
+    """Height of the last block mined before the start (or end) of a UTC date."""
+    ts = int(datetime.fromisoformat(date).replace(tzinfo=timezone.utc).timestamp()) + (86399 if end_of_day else 0)
+    return int(get(f"/v1/mining/blocks/timestamp/{ts}")["height"])
+
+
 def block_row(b: dict) -> dict:
     txs = get(f"/v1/block/{b['id']}/summary")
     price = price_for(b["timestamp"])
@@ -91,6 +98,8 @@ def main() -> None:
     ap.add_argument("--days", type=float, default=365)
     ap.add_argument("--out", default="data/blocks.csv")
     ap.add_argument("--workers", type=int, default=3)
+    ap.add_argument("--from", dest="date_from", help="first UTC date (YYYY-MM-DD) instead of --days")
+    ap.add_argument("--to", dest="date_to", help="last UTC date (YYYY-MM-DD), default today")
     args = ap.parse_args()
 
     out = Path(args.out)
@@ -102,6 +111,10 @@ def main() -> None:
 
     tip = int(client.get(API + "/blocks/tip/height").text)
     start = tip - int(args.days * BLOCKS_PER_DAY) + 1
+    if args.date_from:
+        start = height_at(args.date_from) + 1
+    if args.date_to:
+        tip = min(tip, height_at(args.date_to, end_of_day=True))
     todo = [h for h in range(start, tip + 1) if h not in done]
     todo_set = set(todo)
     print(f"tip {tip}, range {start}-{tip}, {len(todo)} blocks to fetch", flush=True)
