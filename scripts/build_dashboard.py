@@ -17,6 +17,7 @@ import csv
 import json
 import time
 from bisect import bisect_right
+from bisect import bisect_left, bisect_right
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
@@ -28,6 +29,7 @@ import httpx
 HL_INFO = "https://api.hyperliquid.xyz/info"
 HL_LEADERBOARD = "https://stats-data.hyperliquid.xyz/Mainnet/leaderboard"
 OKX = "https://www.okx.com/api/v5"
+MEMPOOL = "https://mempool.space/api"
 
 WHALE_ACCOUNT_USD = 1_000_000  # Hyperliquid accounts worth at least this are scanned
 WHALE_POSITION_USD = 100_000  # and BTC positions at least this big count as whale positions
@@ -258,6 +260,50 @@ def okx_large_orders() -> tuple[list[dict], float]:
 
 # ---------- main ----------
 
+def price_cycles() -> tuple[list[dict], list[dict]]:
+    """Daily BTC price since 2010 and its cycle highs and lows.
+
+    A cycle high (low) is the highest (lowest) price within a year either side of it.
+    mempool.space has weekly prices before 2023, so older points are weekly closes.
+    """
+    prices = retry(client.get, MEMPOOL + "/v1/historical-price", params={"currency": "USD"})["prices"]
+    by_day: dict = {}
+    for p in sorted(prices, key=lambda p: p["time"]):
+        by_day[datetime.fromtimestamp(p["time"], timezone.utc).date()] = float(p["USD"])
+    days = sorted(by_day)
+    price = [by_day[d] for d in days]
+    window = timedelta(days=365)
+    points: list[dict] = []
+    for i, d in enumerate(days):
+        lo, hi = bisect_left(days, d - window), bisect_right(days, d + window)
+        for kind, extreme in (("high", max), ("low", min)):
+            if price[i] != extreme(price[lo:hi]):
+                continue
+            if points and points[-1]["kind"] == kind:  # keep the more extreme of two in a row
+                if (price[i] > points[-1]["price"]) == (kind == "high"):
+                    points[-1] = {"date": d, "price": price[i], "kind": kind}
+            else:
+                points.append({"date": d, "price": price[i], "kind": kind})
+    cycles = []
+    for k, pt in enumerate(points):
+        prev = points[k - 1] if k else None
+        settled = (days[-1] - pt["date"]) >= window
+        name = "Euphoric high" if pt["kind"] == "high" else "Apathetic low"
+        cycles.append(
+            {
+                "date": pt["date"].isoformat(),
+                "price_usd": pt["price"],
+                "kind": pt["kind"],
+                "label": name if settled else f"{name} so far",
+                "settled": settled,
+                "change_pct": round((pt["price"] / prev["price"] - 1) * 100, 1) if prev else None,
+                "days_since_prev": (pt["date"] - prev["date"]).days if prev else None,
+            }
+        )
+    history = [{"date": d.isoformat(), "price_usd": by_day[d]} for d in days]
+    return history, cycles
+
+
 def write(out: Path, name: str, rows, meta):
     (out / name).write_text(json.dumps({"rows": rows, "meta": meta}))
     print(f"{name}: {len(rows)} rows")
@@ -318,6 +364,7 @@ def main():
     groups.insert(0, {"group": "overall", "title": "Whale Activity Score", "score": overall, "level": level(overall), "metrics": len(have)})
 
     orders, mid = okx_large_orders()
+    history, cycles = price_cycles()
 
     hl_meta = base_meta + [{"label": "Input", "value": f"Hyperliquid leaderboard accounts worth ${WHALE_ACCOUNT_USD:,}+ ({scanned} scanned); BTC positions ${WHALE_POSITION_USD:,}+"}]
     write(out, "daily.json", daily, base_meta + [{"label": "Input", "value": "mempool.space block summaries and daily BTC price"}])
@@ -327,6 +374,9 @@ def main():
     write(out, "hl_buckets.json", hl_buckets(positions), hl_meta)
     write(out, "hl_activity.json", activity, hl_meta + [{"label": "Note", "value": "Changes between hourly snapshots, not individual trades"}])
     write(out, "okx_orders.json", orders, base_meta + [{"label": "Input", "value": f"OKX BTC-USDT-SWAP order book, 5,000 levels per side; mid price {mid:,.1f}"}])
+    px_meta = base_meta + [{"label": "Input", "value": "mempool.space historical BTC/USD prices (weekly before 2023, then daily)"}, {"label": "Cycle rule", "value": "A high or low is the highest or lowest price within 365 days either side; one not yet a year old is marked 'so far'"}]
+    write(out, "btc_history.json", history, px_meta)
+    write(out, "btc_cycles.json", cycles, px_meta)
 
 
 if __name__ == "__main__":
