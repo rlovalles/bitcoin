@@ -16,7 +16,6 @@ import argparse
 import csv
 import json
 import time
-from bisect import bisect_right
 from bisect import bisect_left, bisect_right
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
@@ -82,7 +81,7 @@ def daily_from_blocks(blocks_csv: Path) -> tuple[list[dict], list[dict]]:
             d["price_sum"] += float(r["price_usd"])
             for k in ("tx_count", "n_100k", "n_1m", "n_10m", "n_100btc"):
                 d[k] += int(r[k])
-            for k in ("total_btc", "vol_100k_btc", "vol_1m_btc", "vol_10m_btc"):
+            for k in ("total_btc", "vol_100k_btc", "vol_1m_btc", "vol_10m_btc", "vol_100btc"):
                 d[k] += float(r[k])
             for k in ("100k", "1m", "10m"):
                 d[f"vol_{k}_usd"] += float(r[f"vol_{k}_btc"]) * float(r["price_usd"])
@@ -107,6 +106,8 @@ def daily_from_blocks(blocks_csv: Path) -> tuple[list[dict], list[dict]]:
                 "vol_1m_usd": round(d["vol_1m_usd"]),
                 "vol_10m_usd": round(d["vol_10m_usd"]),
                 "total_btc": round(d["total_btc"], 2),
+                "n_100btc": int(d["n_100btc"]),
+                "vol_100btc": round(d["vol_100btc"], 2),
             }
         )
     cutoff = NOW.timestamp() - 86400
@@ -143,7 +144,7 @@ def transfer_metrics(daily: list[dict], last24: list[dict]) -> list[dict]:
         ("volume_100k", "Whale transaction volume, $100K+", "usd", False),
         ("count_10m", "Whale transaction count, $10M+", "count", False),
     ]
-    return [
+    rows = [
         {
             "group": "transactions",
             "metric": key,
@@ -155,6 +156,13 @@ def transfer_metrics(daily: list[dict], last24: list[dict]) -> list[dict]:
         }
         for key, label, unit, weighted in spec
     ]
+    # Same transactions sized in BTC instead of dollars, so a falling price doesn't hide them.
+    btc_cur = {"count_100btc": sum(int(r["n_100btc"]) for r in last24), "volume_100btc": sum(float(r["vol_100btc"]) for r in last24)}
+    btc_hist = {"count_100btc": [d["n_100btc"] for d in daily], "volume_100btc": [d["vol_100btc"] for d in daily]}
+    for key, label, weighted in (("count_100btc", "Whale transaction count, 100+ BTC", True), ("volume_100btc", "Whale transaction volume, 100+ BTC (in BTC)", False)):
+        rows.append({"group": "btc_size", "metric": key, "label": label, "unit": "count", "weighted": weighted,
+                     "value": round(btc_cur[key], 4), "score": percentile(btc_hist[key], btc_cur[key])})
+    return rows
 
 
 # ---------- Hyperliquid positioning ----------
@@ -330,17 +338,17 @@ def main():
     activity = hl_activity(state["positions"], positions, state["activity"])
     state_file.write_text(json.dumps({"positions": {p["address"]: p for p in positions}, "activity": activity}))
 
-    history = []
+    snapshots = []
     if hist_file.exists():
         with hist_file.open() as f:
-            history = list(csv.DictReader(f))
+            snapshots = list(csv.DictReader(f))
     snap = {"time": stamp, "long_share": summary["long_share"], "value_total": summary["value_total"], "wallets": summary["wallets"]}
     with hist_file.open("a", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(snap))
-        if not history:
+        if not snapshots:
             w.writeheader()
         w.writerow(snap)
-    ready = len(history) >= 24  # a day of hourly snapshots before scoring
+    ready = len(snapshots) >= 24  # a day of hourly snapshots before scoring
     for key, label in (("long_share", "Whale long share of BTC positions"), ("value_total", "Total whale BTC position size")):
         metrics.append(
             {
@@ -350,12 +358,12 @@ def main():
                 "unit": "share" if key == "long_share" else "usd",
                 "weighted": True,
                 "value": summary[key],
-                "score": percentile([float(h[key]) for h in history if h[key]], summary[key]) if ready else None,
+                "score": percentile([float(h[key]) for h in snapshots if h[key]], summary[key]) if ready else None,
             }
         )
 
     groups = []
-    for g, title in (("transactions", "Whale Transactions"), ("positioning", "Whale Positioning (Hyperliquid)")):
+    for g, title in (("transactions", "Whale Transactions ($ size)"), ("btc_size", "Whale Transactions (BTC size)"), ("positioning", "Whale Positioning (Hyperliquid)")):
         scores = [m["score"] for m in metrics if m["group"] == g and m["weighted"] and m["score"] is not None]
         s = round(mean(scores), 3) if scores else None
         groups.append({"group": g, "title": title, "score": s, "level": level(s), "metrics": len(scores)})
@@ -368,7 +376,7 @@ def main():
 
     hl_meta = base_meta + [{"label": "Input", "value": f"Hyperliquid leaderboard accounts worth ${WHALE_ACCOUNT_USD:,}+ ({scanned} scanned); BTC positions ${WHALE_POSITION_USD:,}+"}]
     write(out, "daily.json", daily, base_meta + [{"label": "Input", "value": "mempool.space block summaries and daily BTC price"}])
-    write(out, "metrics.json", metrics, base_meta + [{"label": "Current window", "value": f"last 24 hours ({len(last24)} blocks) vs {len(daily)} past days; positioning vs {len(history)} hourly snapshots"}])
+    write(out, "metrics.json", metrics, base_meta + [{"label": "Current window", "value": f"last 24 hours ({len(last24)} blocks) vs {len(daily)} past days; positioning vs {len(snapshots)} hourly snapshots"}])
     write(out, "scores.json", groups, base_meta)
     write(out, "hl_summary.json", [summary | {"time": stamp}], hl_meta)
     write(out, "hl_buckets.json", hl_buckets(positions), hl_meta)

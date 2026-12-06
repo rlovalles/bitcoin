@@ -15,6 +15,7 @@
   .wg-gauges { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--cds-gap-md); }
   .wg-gauge-card { text-align: center; }
   .wg-gauge { position: relative; min-height: 120px; }
+  .wg-toggle { display: inline-flex; align-items: center; gap: 6px; margin-top: var(--cds-gap-sm); color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); cursor: pointer; }
   .wg-gauge svg { display: block; width: 100%; max-width: 260px; margin: 0 auto; }
   .wg-gnum { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); font-variant-numeric: tabular-nums; margin: 0; }
   .wg-glevel { margin: 0; font-size: var(--cds-font-size-body); }
@@ -81,16 +82,25 @@
         <p class="wg-glevel" data-draw="glevel" data-group="overall" data-source="scores" data-field="level" data-where="group=overall">—</p>
       </div>
       <div class="wg-card wg-gauge-card" id="gauge-transactions">
-        <h3 class="wg-h3">Whale Transactions</h3>
+        <h3 class="wg-h3">Whale Transactions ($ size)</h3>
         <div class="wg-gauge" data-draw="gauge" data-group="transactions" data-source="scores"></div>
         <p class="wg-gnum" data-draw="gscore" data-group="transactions" data-source="scores" data-field="score" data-where="group=transactions">—</p>
         <p class="wg-glevel" data-draw="glevel" data-group="transactions" data-source="scores" data-field="level" data-where="group=transactions">—</p>
+        <label class="wg-toggle"><input type="checkbox" data-count="transactions" checked> Count in overall score</label>
+      </div>
+      <div class="wg-card wg-gauge-card" id="gauge-btc_size">
+        <h3 class="wg-h3">Whale Transactions (BTC size)</h3>
+        <div class="wg-gauge" data-draw="gauge" data-group="btc_size" data-source="scores"></div>
+        <p class="wg-gnum" data-draw="gscore" data-group="btc_size" data-source="scores" data-field="score" data-where="group=btc_size">—</p>
+        <p class="wg-glevel" data-draw="glevel" data-group="btc_size" data-source="scores" data-field="level" data-where="group=btc_size">—</p>
+        <label class="wg-toggle"><input type="checkbox" data-count="btc_size" checked> Count in overall score</label>
       </div>
       <div class="wg-card wg-gauge-card" id="gauge-positioning">
         <h3 class="wg-h3">Whale Positioning</h3>
         <div class="wg-gauge" data-draw="gauge" data-group="positioning" data-source="scores"></div>
         <p class="wg-gnum" data-draw="gscore" data-group="positioning" data-source="scores" data-field="score" data-where="group=positioning">—</p>
         <p class="wg-glevel" data-draw="glevel" data-group="positioning" data-source="scores" data-field="level" data-where="group=positioning">—</p>
+        <label class="wg-toggle"><input type="checkbox" data-count="positioning" checked> Count in overall score</label>
       </div>
       <div class="wg-card wg-gauge-card wg-locked" id="gauge-exchange">
         <h3 class="wg-h3">Exchange Activity</h3>
@@ -103,10 +113,10 @@
         <p class="wg-note">Wallet balance history comes from services like CryptoQuant or Glassnode.</p>
       </div>
     </div>
-    <p class="wg-note">Whale Positioning starts scoring after a day of hourly Hyperliquid snapshots. Until then the overall score uses Whale Transactions alone.</p>
+    <p class="wg-note">The overall score is the average of the gauges ticked "Count in overall score". The $ size gauge counts transactions by dollar value, so it reads lower when the price falls; the BTC size gauge counts transactions of 100 BTC or more, whatever the price. Whale Positioning starts scoring after a day of hourly Hyperliquid snapshots.</p>
 
     <details class="wg-card" id="table-transactions">
-      <summary>Whale Transactions score table</summary>
+      <summary>Whale Transactions ($ size) score table</summary>
       <div class="wg-tablewrap">
         <table class="wg-table" data-source="metrics" data-row-key="metric">
           <thead><tr><th data-field="label">Metric</th><th data-field="value" class="wg-num">Last 24 hours</th><th data-field="score" class="wg-num">Score</th></tr></thead>
@@ -114,6 +124,16 @@
         </table>
       </div>
       <p class="wg-note">Each score is the share of past-year days with a lower or equal value. Amounts are total transaction outputs, which include change sent back to the sender, so counts run higher than change-adjusted sources.</p>
+    </details>
+    <details class="wg-card" id="table-btc_size">
+      <summary>Whale Transactions (BTC size) score table</summary>
+      <div class="wg-tablewrap">
+        <table class="wg-table" data-source="metrics" data-row-key="metric">
+          <thead><tr><th data-field="label">Metric</th><th data-field="value" class="wg-num">Last 24 hours</th><th data-field="score" class="wg-num">Score</th></tr></thead>
+          <tbody data-draw="mtable" data-group="btc_size"></tbody>
+        </table>
+      </div>
+      <p class="wg-note">Counts transactions of 100 BTC or more, scored against the past year's days. Near past bottoms (2018, 2020, 2022) this count spiked to 0.93 or higher within about two weeks.</p>
     </details>
     <details class="wg-card" id="table-positioning">
       <summary>Whale Positioning score table</summary>
@@ -320,23 +340,47 @@
     el.textContent = text ?? '—';
   };
 
-  const byGroup = (el) => (r) => r.group === el.dataset.group;
+  // Overall score = average of the groups ticked "Count in overall score" (saved in this browser).
+  const WG_LEVELS = [[0.7, 'High'], [0.5, 'Elevated'], [0.4, 'Slightly elevated'], [0.2, 'Normal'], [0, 'Low']];
+  window.wgCount = (() => { try { return JSON.parse(localStorage.getItem('wg-count')) || {}; } catch { return {}; } })();
+  const counted = (g) => wgCount[g] !== false;
+  window.wgGroupRow = (d, group) => {
+    const row = d.data.find((r) => r.group === group);
+    if (group !== 'overall' || !row) return row;
+    const have = d.data.filter((r) => r.group !== 'overall' && counted(r.group) && r.score != null).map((r) => Number(r.score));
+    if (!have.length) return { ...row, score: null, level: null };
+    const score = Math.round(d3.mean(have) * 1000) / 1000;
+    return { ...row, score, level: WG_LEVELS.find(([f]) => score >= f)[1], metrics: have.length };
+  };
+  const scoreRow = (el) => {
+    const d = dash.data('scores');
+    if (d.status !== 'ok' || !Array.isArray(d.data)) return { d, row: null };
+    return { d, row: wgGroupRow(d, el.dataset.group) };
+  };
+  document.querySelectorAll('input[data-count]').forEach((box) => {
+    box.checked = counted(box.dataset.count);
+    box.addEventListener('change', () => {
+      wgCount[box.dataset.count] = box.checked;
+      try { localStorage.setItem('wg-count', JSON.stringify(wgCount)); } catch {}
+      ['gauge', 'gscore', 'gscore-inline', 'glevel', 'glevel-inline'].forEach((n) => dash.draw(n));
+    });
+  });
   for (const name of ['gscore', 'gscore-inline']) {
     dash.draw(name, (el) => {
-      const { d, row } = wgRow('scores', byGroup(el));
+      const { d, row } = scoreRow(el);
       wgText(el, d, row && row.score != null ? wgFmt.score(row.score) : (row ? 'Collecting data' : null));
     });
   }
   for (const name of ['glevel', 'glevel-inline']) {
     dash.draw(name, (el) => {
-      const { d, row } = wgRow('scores', byGroup(el));
-      const text = row?.level ?? (row ? 'Needs a day of hourly snapshots' : null);
+      const { d, row } = scoreRow(el);
+      const text = row?.level ?? (row ? (el.dataset.group === 'overall' ? 'No gauge counted' : 'Needs a day of hourly snapshots') : null);
       wgText(el, d, name === 'glevel-inline' && text ? text.toLowerCase() : text);
     });
   }
 
   dash.draw('gauge', (el) => {
-    const { d, row } = wgRow('scores', byGroup(el));
+    const { d, row } = scoreRow(el);
     el.replaceChildren();
     if (d.status === 'loading') { el.classList.add('dash-skeleton'); return; }
     el.classList.remove('dash-skeleton');
