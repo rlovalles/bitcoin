@@ -19,7 +19,7 @@ import time
 from bisect import bisect_right
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from statistics import mean
 
@@ -33,6 +33,7 @@ WHALE_ACCOUNT_USD = 1_000_000  # Hyperliquid accounts worth at least this are sc
 WHALE_POSITION_USD = 100_000  # and BTC positions at least this big count as whale positions
 BUCKETS = [("$100K–$500K", 100e3, 500e3), ("$500K–$1M", 500e3, 1e6), ("$1M–$50M", 1e6, 50e6), (">$50M", 50e6, float("inf"))]
 LARGE_ORDER_USD = 1_000_000
+HISTORY_DAYS = 365  # rolling window of past days used for scoring
 LEVELS = [(0.7, "High"), (0.5, "Elevated"), (0.4, "Slightly elevated"), (0.2, "Normal"), (0.0, "Low")]
 
 client = httpx.Client(timeout=60)
@@ -85,10 +86,11 @@ def daily_from_blocks(blocks_csv: Path) -> tuple[list[dict], list[dict]]:
                 d[f"vol_{k}_usd"] += float(r[f"vol_{k}_btc"]) * float(r["price_usd"])
     today = NOW.strftime("%Y-%m-%d")
     first = min(days) if days else None
+    oldest = (NOW - timedelta(days=HISTORY_DAYS)).strftime("%Y-%m-%d")
     daily = []
     for day in sorted(days):
         d = days[day]
-        if day == today or day == first or d["blocks"] < 100:  # skip partial days
+        if day == today or day == first or day < oldest or d["blocks"] < 100:  # partial or out-of-window days
             continue
         daily.append(
             {
